@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flipbook 3D Explicado</title>
+    <style>
+        /* --- ESTILOS GENERALES DE LA PÁGINA --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f7;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-x: hidden; /* Evita scrolls raros en móviles */
+        }
+
+        /* --- CONTENEDOR DE BOTONES CENTRADOS --- */
+        .controls {
+            margin-bottom: 30px;
+            z-index: 10;
+            display: flex;
+            justify-content: center; /* Centra los botones horizontalmente */
+            align-items: center;
+            gap: 20px; /* Un poco más de espacio entre botones */
+            width: 100%;
+            max-width: 750px; /* Alineado al ancho del libro */
+        }
+
+        /* Estilo visual de los botones de navegación */
+        button {
+            padding: 12px 28px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            touch-action: manipulation; /* Mejora la respuesta táctil en móviles */
+        }
+        button:hover { 
+            background-color: #357abd; 
+            transform: translateY(-1px); 
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
+        button:active {
+            transform: translateY(1px);
+        }
+
+        /* --- ARQUITECTURA DEL LIBRO 3D --- */
+        .book-container {
+            width: 750px;
+            height: 500px;
+            position: relative;
+            perspective: 1500px;
+            transition: transform 0.3s ease;
+        }
+
+        /* Cada "Hoja" física del libro */
+        .page {
+            width: 50%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            right: 0;
+            transform-origin: left center;
+            transition: transform 0.6s cubic-bezier(0.645, 0.045, 0.355, 1);
+            transform-style: preserve-3d;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            z-index: 1;
+        }
+
+        /* CARAS INTERNAS (Frente y Vuelta) */
+        .front, .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden; 
+            box-sizing: border-box;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            background-size: cover;
+            background-position: center;
+            background-color: #ffffff;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .back { 
+            transform: rotateY(180deg); 
+            border-right: 2px solid #e0e0e0;
+        }
+
+        .page.flipped {
+            transform: rotateY(-180deg);
+        }
+
+        .text-overlay {
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            max-height: 85%; /* Evita que el texto se salga en pantallas chicas */
+            overflow-y: auto;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 15px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #666;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .back .page-number { left: 15px; }
+        .front .page-number { right: 15px; }
+
+        /* ==========================================================================
+           RESPONSIVE DESIGN (MEDIA QUERIES)
+           ========================================================================== */
+
+        /* Tablets y pantallas medianas */
+        @media (max-width: 800px) {
+            .book-container {
+                width: 90vw; /* El libro ocupa el 90% del ancho de la pantalla */
+                height: 60vw; /* Mantiene la proporción aproximada de aspecto */
+                max-width: 600px;
+                max-height: 400px;
+            }
+            .front, .back {
+                padding: 20px; /* Reducimos el padding interno */
+            }
+            .front h1, .front h2, .back h2 {
+                font-size: 1.5rem;
+            }
+            .front p, .back p {
+                font-size: 0.9rem;
+            }
+        }
+
+        /* Teléfonos inteligentes (Pantallas verticales pequeñas) */
+        @media (max-width: 480px) {
+            .book-container {
+                /* Forzamos medidas fijas que funcionen en proporción en un lienzo escalado */
+                width: 460px;
+                height: 340px;
+                /* Escalamos dinámicamente todo el contenedor según el ancho del dispositivo */
+                transform: scale(calc(100vw / 520px)); 
+                transform-origin: center center;
+            }
+            
+            button {
+                padding: 10px 18px;
+                font-size: 14px;
+            }
+
+            .controls {
+                margin-bottom: 15px;
+            }
+
+            .front, .back {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <button id="prevBtn">Anterior</button>
+        <button id="nextBtn">Siguiente</button>
+    </div>
+
+    <div class="book-container" id="flipbook">
+        
+        <div class="page" style="z-index: 3;">
+            <div class="front" style="background-image: url('Picos-de-montana-1536x765.jpg'); color: white; border: none;">
+                <div style="background: rgba(0,0,0,0.6); padding: 30px; border-radius: 8px;">
+                    <h1>Mi Libro Viajero</h1>
+                    <p style="font-style: italic; opacity: 0.9;">Un viaje interactivo en 3D</p>
+                </div>
+            </div>
+            <div class="back" style="background-image: url('https://unsplash.com');">
+                <div class="text-overlay">
+                    <h3>Índice del Contenido</h3>
+                    <p>1. Naturaleza<br>2. Montañas del mundo<br>3. Reflexiones finales</p>
+                </div>
+                <div class="page-number">Pág. 1</div>
+            </div>
+        </div>
+
+        <div class="page" style="z-index: 2;">
+            <div class="front" style="background-image: url('https://unsplash.com');">
+                <div class="text-overlay">
+                    <h2>Capítulo 1: El Bosque</h2>
+                    <p>La naturaleza nos regala paisajes increíbles. Este flipbook te permite explorarlos pasando las hojas de forma realista.</p>
+                </div>
+                <div class="page-number">Pág. 2</div>
+            </div>
+            <div class="back" style="background-image: url('hermosa-montana.jpg');">
+                <div class="text-overlay">
+                    <h2>Capítulo 2: Las Montañas</h2>
+                    <p>Cada cumbre alcanzada es una meta superada. Puedes personalizar este fondo cambiando la URL de la imagen en tu código.</p>
+                </div>
+                <div class="page-number">Pág. 3</div>
+            </div>
+        </div>
+
+        <div class="page" style="z-index: 1;">
+            <div class="front" style="background-image: url('https://unsplash.com');">
+                <div class="text-overlay">
+                    <h2>Fin del Trayecto</h2>
+                    <p>¡Gracias por acompañarnos en esta lectura digital animada!</p>
+                </div>
+                <div class="page-number">Pág. 4</div>
+            </div>
+            <div class="back" style="background-image: url('https://unsplash.com'); color: white; border: none;">
+                <div style="background: rgba(0,0,0,0.6); padding: 20px; border-radius: 8px;">
+                    <h3>Contraportada</h3>
+                    <p>Creado con puro HTML y CSS moderno.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- LÓGICA DE CONTROL CON JAVASCRIPT ---
+        const pages = document.querySelectorAll('.page'); 
+        const prevBtn = document.getElementById('prevBtn'); 
+        const nextBtn = document.getElementById('nextBtn'); 
+
+        let currentPage = 0; 
+        const totalPages = pages.length; 
+
+        function updateBook() {
+            pages.forEach((page, index) => {
+                if(index < currentPage) {
+                    page.classList.add('flipped');
+                    page.style.zIndex = index; 
+                } else {
+                    page.classList.remove('flipped');
+                    page.style.zIndex = totalPages - index; 
+                }
+            });
+        }
+
+        nextBtn.addEventListener('click', () => {
+            if(currentPage < totalPages) {
+                currentPage++; 
+                updateBook();  
+            }
+        });
+
+        prevBtn.addEventListener('click', () => {
+            if(currentPage > 0) {
+                currentPage--; 
+                updateBook();  
+            }
+        });
+    </script>
+</body>
+</html>
